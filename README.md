@@ -156,6 +156,8 @@ mensajes», el webhook revoca todos sus consentimientos vigentes.
 `WHATSAPP_VERIFY_TOKEN`; POST con firma `X-Hub-Signature-256` verificada con
 `WHATSAPP_APP_SECRET`). Campos a suscribir: `messages`, `smb_message_echoes`,
 `history`, `smb_app_state_sync` (verificar contra la documentación vigente de Meta).
+Los payloads de `history` y `smb_app_state_sync` se suscriben pero, por ahora, el
+parser (`lib/whatsapp/eventos.ts`) los ignora.
 
 **Plantillas** (categoría Utility, idioma `es`, aprobadas en Meta):
 
