@@ -32,6 +32,16 @@ describe('enviarPlantilla', () => {
     const fetchImpl = vi.fn().mockResolvedValue(resp(200, {}))
     expect((await enviarPlantilla('504', plantilla, { ...base, fetchImpl })).ok).toBe(false)
   })
+  it('WHATSAPP_GRAPH_VERSION vacía usa v23.0', async () => {
+    vi.stubEnv('WHATSAPP_GRAPH_VERSION', '')
+    try {
+      const fetchImpl = vi.fn().mockResolvedValue(resp(200, { messages: [{ id: 'wamid.X' }] }))
+      await enviarPlantilla('504', plantilla, { phoneNumberId: '123', token: 'tok', fetchImpl })
+      expect(fetchImpl.mock.calls[0][0]).toBe('https://graph.facebook.com/v23.0/123/messages')
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
   it('sin token no llama a fetch', async () => {
     const fetchImpl = vi.fn()
     const r = await enviarPlantilla('504', plantilla, { ...base, token: '', fetchImpl })

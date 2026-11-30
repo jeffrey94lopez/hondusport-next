@@ -30,7 +30,8 @@ export async function enviarPlantilla(
   try {
     const token = deps.token ?? process.env.WHATSAPP_ACCESS_TOKEN
     const phoneNumberId = deps.phoneNumberId ?? process.env.WHATSAPP_PHONE_NUMBER_ID
-    const version = deps.version ?? process.env.WHATSAPP_GRAPH_VERSION ?? 'v23.0'
+    // `||`: una variable definida pero vacía también cae al valor por defecto.
+    const version = deps.version || process.env.WHATSAPP_GRAPH_VERSION || 'v23.0'
     if (!token || !phoneNumberId) return { ok: false, error: 'WhatsApp no configurado' }
 
     const fetchImpl = deps.fetchImpl ?? fetch

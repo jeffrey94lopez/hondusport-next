@@ -43,7 +43,13 @@ async function enviarYRegistrar(
     estado: res.ok ? 'enviado' : 'fallido',
     error: res.ok ? null : (res.error ?? 'Error desconocido').slice(0, MAX_ERROR),
   })
-  if (insError) console.error(`${contexto}: registro de mensaje`, insError.message)
+  // pedidoId y wamid (no son datos personales) permiten conciliar el envío a mano.
+  if (insError) {
+    console.error(`${contexto}: registro de mensaje`, insError.message, {
+      pedidoId,
+      wamid: res.ok ? (res.wamid ?? null) : null,
+    })
+  }
 }
 
 /**
