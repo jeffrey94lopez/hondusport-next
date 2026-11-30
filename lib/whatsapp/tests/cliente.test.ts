@@ -1,0 +1,41 @@
+import { describe, it, expect, vi } from 'vitest'
+import { enviarPlantilla } from '../cliente'
+import { plantillaPedidoRecibido } from '../plantillas'
+
+const plantilla = plantillaPedidoRecibido({ nombre: 'Ana', numero: 12, total: 500 })
+const base = { phoneNumberId: '123', token: 'tok', version: 'v23.0' }
+const resp = (status: number, body: unknown) =>
+  ({ ok: status >= 200 && status < 300, status, json: async () => body }) as Response
+
+describe('enviarPlantilla', () => {
+  it('envía y devuelve el wamid', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(resp(200, { messages: [{ id: 'wamid.X' }] }))
+    const r = await enviarPlantilla('50499998888', plantilla, { ...base, fetchImpl })
+    expect(r).toEqual({ ok: true, wamid: 'wamid.X' })
+    const [url, init] = fetchImpl.mock.calls[0]
+    expect(url).toBe('https://graph.facebook.com/v23.0/123/messages')
+    const body = JSON.parse(init.body)
+    expect(body).toMatchObject({ messaging_product: 'whatsapp', to: '50499998888', type: 'template', template: plantilla })
+    expect(init.headers.Authorization).toBe('Bearer tok')
+  })
+  it('401 devuelve el mensaje de error', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(resp(401, { error: { message: 'Invalid token' } }))
+    expect(await enviarPlantilla('504', plantilla, { ...base, fetchImpl })).toEqual({ ok: false, error: 'Invalid token' })
+  })
+  it('no propaga errores de red', async () => {
+    const fetchImpl = vi.fn().mockRejectedValue(new Error('network down'))
+    const r = await enviarPlantilla('504', plantilla, { ...base, fetchImpl })
+    expect(r.ok).toBe(false)
+    expect(r.error).toContain('network down')
+  })
+  it('200 sin messages es fallo', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(resp(200, {}))
+    expect((await enviarPlantilla('504', plantilla, { ...base, fetchImpl })).ok).toBe(false)
+  })
+  it('sin token no llama a fetch', async () => {
+    const fetchImpl = vi.fn()
+    const r = await enviarPlantilla('504', plantilla, { ...base, token: '', fetchImpl })
+    expect(r.ok).toBe(false)
+    expect(fetchImpl).not.toHaveBeenCalled()
+  })
+})
