@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { debeNotificar, numeroWaMe } from '../decision'
+import { debeNotificar, numeroWaMe, excedeLimiteDiario, MAX_MENSAJES_SALIENTES_24H } from '../decision'
 
 const base = {
   activo: true,
@@ -54,5 +54,27 @@ describe('numeroWaMe', () => {
 
   it("devuelve '' si no hay principal", () => {
     expect(numeroWaMe({})).toBe('')
+  })
+})
+
+describe('excedeLimiteDiario', () => {
+  it('el límite por defecto es 5', () => {
+    expect(MAX_MENSAJES_SALIENTES_24H).toBe(5)
+  })
+  it('por debajo del límite no excede', () => {
+    expect(excedeLimiteDiario(0)).toBe(false)
+    expect(excedeLimiteDiario(4)).toBe(false)
+  })
+  it('al llegar o pasar el límite excede', () => {
+    expect(excedeLimiteDiario(5)).toBe(true)
+    expect(excedeLimiteDiario(9)).toBe(true)
+  })
+  it('acepta un máximo propio', () => {
+    expect(excedeLimiteDiario(1, 2)).toBe(false)
+    expect(excedeLimiteDiario(2, 2)).toBe(true)
+  })
+  it('un conteo no numérico o negativo se trata como inválido y excede (fail closed)', () => {
+    expect(excedeLimiteDiario(Number.NaN)).toBe(true)
+    expect(excedeLimiteDiario(-1)).toBe(true)
   })
 })

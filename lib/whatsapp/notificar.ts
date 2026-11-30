@@ -1,6 +1,6 @@
 import { crearClienteAdmin } from '@/lib/supabase-admin'
 import { normalizarTelefonoHN } from './telefono'
-import { debeNotificar } from './decision'
+import { debeNotificar, excedeLimiteDiario } from './decision'
 import { plantillaPedidoRecibido, plantillaPedidoEstado, type PlantillaPayload } from './plantillas'
 import { enviarPlantilla } from './cliente'
 import type { EstadoPedido } from '@/types'
@@ -73,6 +73,24 @@ export async function notificarPedidoCreado(input: { pedidoId: string; whatsappO
       estadoNuevo: 'recibido',
     })
     if (!notificar) return
+
+    // Freno por teléfono: el checkout es público, así que cualquiera puede disparar confirmaciones
+    // hacia un número ajeno. Sin conteo fiable no se envía (fail closed). No se loguea el teléfono.
+    const desde = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
+    const { count, error: conteoError } = await admin
+      .from('whatsapp_mensajes')
+      .select('id', { count: 'exact', head: true })
+      .eq('telefono', telefonoE164)
+      .eq('direccion', 'saliente')
+      .gte('created_at', desde)
+    if (conteoError) {
+      console.error('notificarPedidoCreado: conteo diario', conteoError.message)
+      return
+    }
+    if (excedeLimiteDiario(count ?? Number.NaN)) {
+      console.warn('notificarPedidoCreado: límite diario de mensajes alcanzado, no se envía')
+      return
+    }
 
     const plantilla = plantillaPedidoRecibido({
       nombre: pedido.nombre_cliente,

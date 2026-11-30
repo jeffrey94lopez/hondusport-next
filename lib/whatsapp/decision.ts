@@ -13,6 +13,15 @@ export function debeNotificar(i: {
   return true
 }
 
+/** Máximo de mensajes salientes por teléfono en 24 h (freno al abuso del checkout público). */
+export const MAX_MENSAJES_SALIENTES_24H = 5
+
+/** true si ya se alcanzó el tope diario. Un conteo inválido cuenta como excedido (fail closed). */
+export function excedeLimiteDiario(conteo: number, max = MAX_MENSAJES_SALIENTES_24H): boolean {
+  if (!Number.isFinite(conteo) || conteo < 0) return true
+  return conteo >= max
+}
+
 /** Con la API activa el botón wa.me se oculta (''); si no, se usa el número principal. */
 export function numeroWaMe(config: Record<string, string | undefined>): string {
   if (config.whatsapp_api_activo === '1') return ''
