@@ -56,6 +56,16 @@ describe('procesarWebhook', () => {
     expect(deps.actualizarEstado).not.toHaveBeenCalled()
   })
 
+  it('cuerpo re-serializado (pretty-printed) con la firma del JSON compacto -> 401 sin llamar dependencias', async () => {
+    const reserializado = JSON.stringify(payload, null, 2)
+    expect(reserializado).not.toBe(cuerpo)
+    const deps = crearDeps()
+    expect(await procesarWebhook(reserializado, firmar(cuerpo), deps)).toEqual({ status: 401 })
+    expect(deps.guardarMensaje).not.toHaveBeenCalled()
+    expect(deps.actualizarEstado).not.toHaveBeenCalled()
+    expect(deps.revocarConsentimiento).not.toHaveBeenCalled()
+  })
+
   it('appSecret vacío (fail closed) -> 401 y no llama dependencias', async () => {
     for (const appSecret of ['', undefined as unknown as string]) {
       const deps = crearDeps({ appSecret })
