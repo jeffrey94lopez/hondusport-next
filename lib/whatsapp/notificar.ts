@@ -56,13 +56,15 @@ export async function notificarPedidoCreado(input: { pedidoId: string; whatsappO
     if (!telefonoE164) return
 
     if (input.whatsappOptin) {
+      // Una fila por pedido: la evidencia no se sobrescribe. Si ya existe (unique en pedido_id,
+      // código 23505) se conserva la original. Sin evidencia guardada no se envía (fail closed).
       const { error } = await admin
         .from('whatsapp_consentimientos')
-        .upsert(
-          { telefono: telefonoE164, pedido_id: input.pedidoId, aceptado_at: new Date().toISOString() },
-          { onConflict: 'telefono' },
-        )
-      if (error) console.error('notificarPedidoCreado: consentimiento', error.message)
+        .insert({ telefono: telefonoE164, pedido_id: input.pedidoId })
+      if (error && error.code !== '23505') {
+        console.error('notificarPedidoCreado: consentimiento', error.message)
+        return
+      }
     }
 
     const notificar = debeNotificar({
@@ -105,7 +107,7 @@ export async function notificarPedidoCreado(input: { pedidoId: string; whatsappO
 
 /**
  * Aviso de cambio de estado por WhatsApp. El consentimiento se lee de whatsapp_consentimientos
- * por teléfono normalizado (sin fila, no se envía). Nunca lanza.
+ * por pedido_id con revocado_at nulo (sin fila vigente de ese pedido, no se envía). Nunca lanza.
  */
 export async function notificarCambioEstado(input: {
   pedidoId: string
@@ -141,10 +143,12 @@ export async function notificarCambioEstado(input: {
     const telefonoE164 = normalizarTelefonoHN(String(pedido.telefono ?? ''))
     if (!telefonoE164) return
 
+    // Consentimiento de ESTE pedido y no revocado (un «baja» por WhatsApp lo revoca).
     const { data: consentimiento, error: consError } = await admin
       .from('whatsapp_consentimientos')
-      .select('telefono')
-      .eq('telefono', telefonoE164)
+      .select('id')
+      .eq('pedido_id', input.pedidoId)
+      .is('revocado_at', null)
       .maybeSingle()
     if (consError) {
       console.error('notificarCambioEstado: consentimiento', consError.message)

@@ -1,4 +1,5 @@
 import { crearClienteAdmin } from '@/lib/supabase-admin'
+import { normalizarTelefonoHN } from '@/lib/whatsapp/telefono'
 import { procesarWebhook, verificarSuscripcion, estadosPreviosPermitidos, type DepsWebhook } from '@/lib/whatsapp/webhook'
 
 export const runtime = 'nodejs'
@@ -40,6 +41,16 @@ export async function POST(request: Request) {
         .update({ estado: e.estado })
         .eq('wamid', e.wamid)
         .in('estado', estadosPreviosPermitidos(e.estado))
+      if (error) throw new Error(error.message)
+    },
+    async revocarConsentimiento(telefono) {
+      // Los consentimientos guardan el E.164 normalizado (504XXXXXXXX); el evento trae solo dígitos.
+      const clave = normalizarTelefonoHN(telefono) ?? telefono
+      const { error } = await crearClienteAdmin()
+        .from('whatsapp_consentimientos')
+        .update({ revocado_at: new Date().toISOString() })
+        .eq('telefono', clave)
+        .is('revocado_at', null)
       if (error) throw new Error(error.message)
     },
   }

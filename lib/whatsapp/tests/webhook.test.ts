@@ -32,11 +32,13 @@ const cuerpo = JSON.stringify(payload)
 function crearDeps(over: Partial<DepsWebhook> = {}): DepsWebhook & {
   guardarMensaje: ReturnType<typeof vi.fn>
   actualizarEstado: ReturnType<typeof vi.fn>
+  revocarConsentimiento: ReturnType<typeof vi.fn>
 } {
   return {
     appSecret: secreto,
     guardarMensaje: vi.fn().mockResolvedValue(undefined),
     actualizarEstado: vi.fn().mockResolvedValue(undefined),
+    revocarConsentimiento: vi.fn().mockResolvedValue(undefined),
     ...over,
   } as never
 }
@@ -92,6 +94,53 @@ describe('procesarWebhook', () => {
     const deps = crearDeps({ actualizarEstado: vi.fn().mockRejectedValue(new Error('db caída')) })
     expect(await procesarWebhook(cuerpo, firmar(cuerpo), deps)).toEqual({ status: 200 })
     expect(errSpy).toHaveBeenCalled()
+  })
+
+  describe('solicitud de baja', () => {
+    const conTexto = (body: string) =>
+      JSON.stringify({ entry: [{ changes: [{ field: 'messages', value: { messages: [
+        { id: 'wamid.B', from: '50499998888', timestamp: '1700000000', type: 'text', text: { body } },
+      ] } }] }] })
+
+    it('mensaje «Baja» -> revoca una vez con el teléfono del evento', async () => {
+      const raw = conTexto('Baja')
+      const deps = crearDeps()
+      expect(await procesarWebhook(raw, firmar(raw), deps)).toEqual({ status: 200 })
+      expect(deps.guardarMensaje).toHaveBeenCalledTimes(1)
+      expect(deps.revocarConsentimiento).toHaveBeenCalledTimes(1)
+      expect(deps.revocarConsentimiento).toHaveBeenCalledWith('50499998888')
+    })
+
+    it('mensaje normal -> no revoca', async () => {
+      const raw = conTexto('la talla me quedó muy baja')
+      const deps = crearDeps()
+      expect(await procesarWebhook(raw, firmar(raw), deps)).toEqual({ status: 200 })
+      expect(deps.revocarConsentimiento).not.toHaveBeenCalled()
+    })
+
+    it('un eco «baja» (enviado por la tienda) no revoca', async () => {
+      const raw = JSON.stringify({ entry: [{ changes: [{ field: 'smb_message_echoes', value: { message_echoes: [
+        { id: 'wamid.E', to: '50499998888', timestamp: '1700000000', type: 'text', text: { body: 'baja' } },
+      ] } }] }] })
+      const deps = crearDeps()
+      expect(await procesarWebhook(raw, firmar(raw), deps)).toEqual({ status: 200 })
+      expect(deps.revocarConsentimiento).not.toHaveBeenCalled()
+    })
+
+    it('si revocar falla -> 200 igualmente y registra un error corto', async () => {
+      const raw = conTexto('STOP')
+      const deps = crearDeps({ revocarConsentimiento: vi.fn().mockRejectedValue(new Error('db caída')) })
+      expect(await procesarWebhook(raw, firmar(raw), deps)).toEqual({ status: 200 })
+      expect(errSpy).toHaveBeenCalled()
+      expect(deps.guardarMensaje).toHaveBeenCalledTimes(1)
+    })
+
+    it('si guardarMensaje falla, la baja se procesa igual', async () => {
+      const raw = conTexto('baja')
+      const deps = crearDeps({ guardarMensaje: vi.fn().mockRejectedValue(new Error('db caída')) })
+      expect(await procesarWebhook(raw, firmar(raw), deps)).toEqual({ status: 200 })
+      expect(deps.revocarConsentimiento).toHaveBeenCalledTimes(1)
+    })
   })
 })
 

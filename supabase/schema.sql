@@ -387,14 +387,18 @@ create table if not exists whatsapp_mensajes (
   pedido_id  uuid references pedidos(id) on delete set null,
   created_at timestamptz default now()
 );
+-- Un consentimiento por pedido (revocable); ver migrations/2026-11-30-whatsapp-consentimiento-por-pedido.sql
 create table if not exists whatsapp_consentimientos (
-  telefono    text primary key,
+  id          uuid primary key default gen_random_uuid(),
+  telefono    text not null,
   pedido_id   uuid references pedidos(id) on delete set null,
-  aceptado_at timestamptz default now()
+  aceptado_at timestamptz default now(),
+  revocado_at timestamptz
 );
 create index if not exists whatsapp_mensajes_telefono_idx on whatsapp_mensajes (telefono, created_at desc);
 create index if not exists whatsapp_mensajes_pedido_idx on whatsapp_mensajes (pedido_id);
-create index if not exists whatsapp_consentimientos_pedido_idx on whatsapp_consentimientos (pedido_id);
+create unique index if not exists whatsapp_consentimientos_pedido_uidx on whatsapp_consentimientos (pedido_id) where pedido_id is not null;
+create index if not exists whatsapp_consentimientos_telefono_idx on whatsapp_consentimientos (telefono);
 
 -- ── TRIGGER updated_at ──
 create or replace function update_updated_at()

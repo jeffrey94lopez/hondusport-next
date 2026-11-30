@@ -1,10 +1,13 @@
 import { verificarFirmaMeta } from './firma'
 import { parsearWebhook, type EventoWhatsapp } from './eventos'
+import { esSolicitudBaja } from './baja'
 
 export interface DepsWebhook {
   appSecret: string
   guardarMensaje(e: Extract<EventoWhatsapp, { tipo: 'entrante' | 'eco' }>): Promise<void>
   actualizarEstado(e: Extract<EventoWhatsapp, { tipo: 'estado' }>): Promise<void>
+  /** Revoca todos los consentimientos vigentes del teléfono (dígitos tal como llegan en el evento). */
+  revocarConsentimiento(telefono: string): Promise<void>
 }
 
 type EstadoNuevo = Extract<EventoWhatsapp, { tipo: 'estado' }>['estado']
@@ -47,6 +50,15 @@ export async function procesarWebhook(
     } catch (err) {
       // Responder 200 igualmente: un fallo nuestro no debe provocar reintentos en bucle de Meta.
       console.error('[whatsapp webhook] error procesando evento', e.tipo, e.wamid, err)
+    }
+    // Baja por WhatsApp: solo mensajes del cliente (no ecos de la tienda). Independiente de
+    // guardarMensaje para que un fallo al registrar no impida respetar la baja.
+    if (e.tipo === 'entrante' && esSolicitudBaja(e.cuerpo)) {
+      try {
+        await deps.revocarConsentimiento(e.telefono)
+      } catch (err) {
+        console.error('[whatsapp webhook] error revocando consentimiento', err instanceof Error ? err.message : 'error desconocido')
+      }
     }
   }
   return { status: 200 }

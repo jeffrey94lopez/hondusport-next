@@ -146,6 +146,12 @@ clave `whatsapp_api_activo` (`'0'`/`'1'`) en Admin → Configuración → Empres
 («Notificaciones por WhatsApp (API)»). Cada envío y evento queda en
 `whatsapp_mensajes` (estados `enviado`, `fallido`, etc.).
 
+**Consentimiento:** se guarda una fila por pedido en `whatsapp_consentimientos`
+(teléfono normalizado `504XXXXXXXX`, `pedido_id`); los avisos de estado solo salen si
+ESE pedido tiene consentimiento con `revocado_at` nulo. Si el cliente escribe
+exactamente «baja», «stop», «detener», «cancelar suscripción» o «no quiero más
+mensajes», el webhook revoca todos sus consentimientos vigentes.
+
 **Webhook:** `https://<dominio>/api/whatsapp/webhook` (GET para el handshake con
 `WHATSAPP_VERIFY_TOKEN`; POST con firma `X-Hub-Signature-256` verificada con
 `WHATSAPP_APP_SECRET`). Campos a suscribir: `messages`, `smb_message_echoes`,
@@ -167,7 +173,9 @@ clave `whatsapp_api_activo` (`'0'`/`'1'`) en Admin → Configuración → Empres
 
 **Verificaciones manuales pendientes:**
 
-- Aplicar `supabase/migrations/2026-11-30-whatsapp.sql` y correr `supabase/smoke-whatsapp.sql`.
+- Aplicar, en este orden, `supabase/migrations/2026-11-30-whatsapp.sql` y
+  `supabase/migrations/2026-11-30-whatsapp-consentimiento-por-pedido.sql`, y correr
+  `supabase/smoke-whatsapp.sql`.
 - Probar el webhook con la herramienta de pruebas de Meta en un preview: challenge GET,
   un evento → una fila, reenvío → sigue una fila, firma inválida → 401. Confirmar la
   forma real del payload de `smb_message_echoes` (los fixtures de `lib/whatsapp/tests`
