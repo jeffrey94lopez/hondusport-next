@@ -220,6 +220,16 @@ export default function ConfigClient({ config: initial, cais, cajas, vendedores,
                     <input type="text" value={cfg.whatsapp_secundario ?? ''} onChange={set('whatsapp_secundario')} />
                   </label>
                 </div>
+                <div className={styles.toggleRow}>
+                  <Toggle
+                    checked={cfg.whatsapp_api_activo === '1'}
+                    onChange={checked => setCfg(c => ({ ...c, whatsapp_api_activo: checked ? '1' : '0' }))}
+                    label="Notificaciones por WhatsApp (API)"
+                  />
+                </div>
+                <span className={styles.helpText}>
+                  Envía confirmaciones y cambios de estado de pedido por la API de WhatsApp (solo a clientes que dieron su consentimiento). Requiere la integración con Meta completada; mantenlo apagado hasta entonces.
+                </span>
                 <label className={styles.formLabel}>
                   Horario
                   <input type="text" value={cfg.horario ?? ''} onChange={set('horario')} placeholder="Lun-Sáb 9am-6pm" />

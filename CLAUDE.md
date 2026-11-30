@@ -20,9 +20,9 @@ npx tsc --noEmit # typecheck (los Server Actions no están cubiertos por tests)
 - **Dos clientes de Supabase:** `lib/supabase-client.ts` (navegador) y
   `lib/supabase-server.ts` (servidor, con cookies). En Server Components/Actions
   usa siempre el de servidor.
-- **`SUPABASE_SERVICE_ROLE_KEY`** ya no la usa ninguna ruta de la app (el legacy
-  `app/api/import` se eliminó); queda reservada para scripts/administración fuera
-  de la app. Nunca la lleves a cliente ni a rutas sin auth.
+- **`SUPABASE_SERVICE_ROLE_KEY`** la usa únicamente `lib/supabase-admin.ts`, para
+  el webhook de WhatsApp y las notificaciones. Solo en servidor: nunca la lleves a
+  cliente ni a rutas sin auth, salvo el webhook, que se autentica por la firma de Meta.
 
 ## Convenciones clave
 
@@ -55,6 +55,10 @@ npx tsc --noEmit # typecheck (los Server Actions no están cubiertos por tests)
   trigger de BD); solo comprobantes se anulan vía `anular_comprobante`; la emisión
   pasa SIEMPRE por la RPC `emitir_documento` (correlativo + stock + kardex atómicos).
   Matemática fiscal en `lib/pos/` (el precio final incluye ISV; desglose hacia atrás).
+- **WhatsApp:** lógica pura en `lib/whatsapp/` con tests, solo plantillas aprobadas
+  por Meta y solo con consentimiento; la bandera `whatsapp_api_activo` apaga todo.
+  El webhook (`app/api/whatsapp/webhook`) es la única ruta sin auth y debe verificar
+  la firma sobre el cuerpo crudo.
 - **CSS Modules** por componente (`Componente.module.css`). La tienda scopea sus
   estilos globales bajo `.storeRoot` (ver `store-globals.css`).
 - **Design system Merlin:** los estilos usan los tokens semánticos de `app/merlin.css`

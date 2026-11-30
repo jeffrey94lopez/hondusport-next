@@ -38,13 +38,22 @@ Crea un `.env.local` en la raíz con:
 ```bash
 NEXT_PUBLIC_SUPABASE_URL=https://<tu-proyecto>.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=<anon key>
-SUPABASE_SERVICE_ROLE_KEY=<service role key>   # reservada para scripts fuera de la app
+SUPABASE_SERVICE_ROLE_KEY=<service role key>   # solo servidor (WhatsApp)
+
+# WhatsApp Cloud API (opcionales mientras la bandera esté apagada)
+WHATSAPP_ACCESS_TOKEN=<token de acceso permanente>
+WHATSAPP_PHONE_NUMBER_ID=<id del número>
+WHATSAPP_APP_SECRET=<app secret de Meta>        # verifica la firma del webhook
+WHATSAPP_VERIFY_TOKEN=<token propio para el handshake del webhook>
+WHATSAPP_GRAPH_VERSION=v23.0                    # opcional; por defecto v23.0
 ```
 
 - Las dos `NEXT_PUBLIC_*` se usan en cliente y servidor (tienda + auth admin).
-- `SUPABASE_SERVICE_ROLE_KEY` es **secreta**; ninguna ruta de la app la usa hoy
-  (queda reservada para scripts/administración fuera de la app). Nunca la
-  expongas al cliente ni a rutas sin auth.
+- `SUPABASE_SERVICE_ROLE_KEY` es **secreta** y solo de servidor: la usa únicamente
+  `lib/supabase-admin.ts` (webhook y notificaciones de WhatsApp). Nunca la
+  expongas al cliente ni a rutas sin auth (salvo el webhook, que se autentica por
+  la firma de Meta).
+- Las variables `WHATSAPP_*` son secretas y solo de servidor.
 
 ### Base de datos
 
@@ -127,6 +136,47 @@ pública de pedidos, y acceso total para usuarios autenticados (admin).
    cualquier personalización enviada para productos no personalizables.
 3. Se registra el pedido con la RPC `crear_pedido` y se genera el mensaje de
    WhatsApp con el resumen.
+
+## Notificaciones por WhatsApp (Cloud API, Coexistence)
+
+Confirmación de pedido y cambios de estado se envían por la Cloud API de Meta,
+solo a clientes que marcaron el consentimiento en el checkout. El equipo sigue
+respondiendo desde la app de WhatsApp Business (Coexistence). Todo se apaga con la
+clave `whatsapp_api_activo` (`'0'`/`'1'`) en Admin → Configuración → Empresa
+(«Notificaciones por WhatsApp (API)»). Cada envío y evento queda en
+`whatsapp_mensajes` (estados `enviado`, `fallido`, etc.).
+
+**Webhook:** `https://<dominio>/api/whatsapp/webhook` (GET para el handshake con
+`WHATSAPP_VERIFY_TOKEN`; POST con firma `X-Hub-Signature-256` verificada con
+`WHATSAPP_APP_SECRET`). Campos a suscribir: `messages`, `smb_message_echoes`,
+`history`, `smb_app_state_sync` (verificar contra la documentación vigente de Meta).
+
+**Plantillas** (categoría Utility, idioma `es`, aprobadas en Meta):
+
+| Nombre | Cuerpo |
+|--------|--------|
+| `pedido_recibido` | Hola {{1}}, recibimos tu pedido #{{2}} por {{3}}. Te avisaremos por aquí cuando avance. — Hondusport |
+| `pedido_estado` | Hola {{1}}, tu pedido #{{2}} ahora está: {{3}}. — Hondusport |
+
+**Salida por etapas:**
+
+1. Preview de Vercel con un número de prueba.
+2. Producción con la bandera en `'0'` (variables y webhook configurados).
+3. Encender la bandera con pedidos reales y revisar `whatsapp_mensajes` durante una
+   semana (tasa de `fallido`, entregas).
+
+**Verificaciones manuales pendientes:**
+
+- Aplicar `supabase/migrations/2026-11-30-whatsapp.sql` y correr `supabase/smoke-whatsapp.sql`.
+- Probar el webhook con la herramienta de pruebas de Meta en un preview: challenge GET,
+  un evento → una fila, reenvío → sigue una fila, firma inválida → 401. Confirmar la
+  forma real del payload de `smb_message_echoes` (los fixtures de `lib/whatsapp/tests`
+  no están verificados).
+- Checkout con credenciales: con consentimiento llega la plantilla y hay fila `enviado`;
+  sin consentimiento no se envía nada; con token inválido el pedido se crea igual y
+  queda fila `fallido`.
+- Cambio de estado de un pedido: llega `pedido_estado`.
+- Confirmar la disponibilidad de Coexistence en Honduras.
 
 ## Tests
 
