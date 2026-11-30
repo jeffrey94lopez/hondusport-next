@@ -1,10 +1,33 @@
 import { crearClienteAdmin } from '@/lib/supabase-admin'
 import { normalizarTelefonoHN } from './telefono'
 import { debeNotificar } from './decision'
-import { plantillaPedidoRecibido } from './plantillas'
+import { plantillaPedidoRecibido, plantillaPedidoEstado, type PlantillaPayload } from './plantillas'
 import { enviarPlantilla } from './cliente'
+import type { EstadoPedido } from '@/types'
 
 const MAX_ERROR = 300
+
+/** Envía la plantilla y registra de inmediato la fila en whatsapp_mensajes (el webhook de estado solo actualiza filas existentes). */
+async function enviarYRegistrar(
+  admin: ReturnType<typeof crearClienteAdmin>,
+  telefonoE164: string,
+  plantilla: PlantillaPayload,
+  pedidoId: string,
+  contexto: string,
+): Promise<void> {
+  const res = await enviarPlantilla(telefonoE164, plantilla)
+  const { error: insError } = await admin.from('whatsapp_mensajes').insert({
+    direccion: 'saliente',
+    telefono: telefonoE164,
+    tipo: 'template',
+    plantilla: plantilla.name,
+    pedido_id: pedidoId,
+    wamid: res.ok ? (res.wamid ?? null) : null,
+    estado: res.ok ? 'enviado' : 'fallido',
+    error: res.ok ? null : (res.error ?? 'Error desconocido').slice(0, MAX_ERROR),
+  })
+  if (insError) console.error(`${contexto}: registro de mensaje`, insError.message)
+}
 
 /**
  * Confirmación de pedido por WhatsApp. Se construye SOLO con datos releídos de la BD
@@ -56,21 +79,78 @@ export async function notificarPedidoCreado(input: { pedidoId: string; whatsappO
       numero: Number(pedido.numero),
       total: Number(pedido.total),
     })
-    const res = await enviarPlantilla(telefonoE164, plantilla)
-
-    // Insertar de inmediato: el webhook de estado solo actualiza filas ya existentes.
-    const { error: insError } = await admin.from('whatsapp_mensajes').insert({
-      direccion: 'saliente',
-      telefono: telefonoE164,
-      tipo: 'template',
-      plantilla: plantilla.name,
-      pedido_id: input.pedidoId,
-      wamid: res.ok ? (res.wamid ?? null) : null,
-      estado: res.ok ? 'enviado' : 'fallido',
-      error: res.ok ? null : (res.error ?? 'Error desconocido').slice(0, MAX_ERROR),
-    })
-    if (insError) console.error('notificarPedidoCreado: registro de mensaje', insError.message)
+    await enviarYRegistrar(admin, telefonoE164, plantilla, input.pedidoId, 'notificarPedidoCreado')
   } catch (e) {
     console.error('notificarPedidoCreado falló:', e instanceof Error ? e.message : 'error desconocido')
+  }
+}
+
+/**
+ * Aviso de cambio de estado por WhatsApp. El consentimiento se lee de whatsapp_consentimientos
+ * por teléfono normalizado (sin fila, no se envía). Nunca lanza.
+ */
+export async function notificarCambioEstado(input: {
+  pedidoId: string
+  estadoAnterior: EstadoPedido
+  estadoNuevo: EstadoPedido
+}): Promise<void> {
+  try {
+    const admin = crearClienteAdmin()
+
+    const { data: cfg, error: cfgError } = await admin
+      .from('configuracion')
+      .select('value')
+      .eq('key', 'whatsapp_api_activo')
+      .maybeSingle()
+    if (cfgError) {
+      console.error('notificarCambioEstado: configuración', cfgError.message)
+      return
+    }
+    const activo = cfg?.value === '1'
+    if (!activo) return
+
+    const { data: pedido, error: pedError } = await admin
+      .from('pedidos')
+      .select('nombre_cliente, telefono, numero')
+      .eq('id', input.pedidoId)
+      .single()
+    if (pedError) {
+      console.error('notificarCambioEstado: pedido', pedError.message)
+      return
+    }
+    if (!pedido) return
+
+    const telefonoE164 = normalizarTelefonoHN(String(pedido.telefono ?? ''))
+    if (!telefonoE164) return
+
+    const { data: consentimiento, error: consError } = await admin
+      .from('whatsapp_consentimientos')
+      .select('telefono')
+      .eq('telefono', telefonoE164)
+      .maybeSingle()
+    if (consError) {
+      console.error('notificarCambioEstado: consentimiento', consError.message)
+      return
+    }
+
+    const notificar = debeNotificar({
+      activo,
+      consentimiento: !!consentimiento,
+      telefonoE164,
+      estadoAnterior: input.estadoAnterior,
+      estadoNuevo: input.estadoNuevo,
+    })
+    if (!notificar) return
+
+    const plantilla = plantillaPedidoEstado({
+      nombre: pedido.nombre_cliente,
+      numero: Number(pedido.numero),
+      estado: input.estadoNuevo,
+    })
+    if (!plantilla) return
+
+    await enviarYRegistrar(admin, telefonoE164, plantilla, input.pedidoId, 'notificarCambioEstado')
+  } catch (e) {
+    console.error('notificarCambioEstado falló:', e instanceof Error ? e.message : 'error desconocido')
   }
 }
