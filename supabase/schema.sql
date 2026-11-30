@@ -357,7 +357,8 @@ insert into configuracion (key, value) values
   ('promo_bar_texto', '🔥 Envío gratis desde L. 999'),
   ('modo_mantenimiento', 'false'),
   ('pos_limite_consumidor_final', '10000'),
-  ('pos_documento_modal', 'true')
+  ('pos_documento_modal', 'true'),
+  ('whatsapp_api_activo', '0')
 on conflict (key) do nothing;
 
 -- Seed de métodos de pago (idempotente por tipo)
@@ -371,6 +372,29 @@ from (values
 ) as v(nombre, tipo, orden)
 where not exists (select 1 from metodos_pago m where m.tipo = v.tipo and m.nombre = v.nombre)
 on conflict do nothing;
+
+-- ── WHATSAPP (Cloud API; escribe solo el service role) ──
+create table if not exists whatsapp_mensajes (
+  id         uuid primary key default gen_random_uuid(),
+  wamid      text unique,
+  direccion  text not null check (direccion in ('entrante', 'saliente', 'eco')),
+  telefono   text not null,
+  tipo       text,
+  cuerpo     text,
+  plantilla  text,
+  estado     text check (estado in ('recibido', 'enviado', 'entregado', 'leido', 'fallido')),
+  error      text,
+  pedido_id  uuid references pedidos(id) on delete set null,
+  created_at timestamptz default now()
+);
+create table if not exists whatsapp_consentimientos (
+  telefono    text primary key,
+  pedido_id   uuid references pedidos(id) on delete set null,
+  aceptado_at timestamptz default now()
+);
+create index if not exists whatsapp_mensajes_telefono_idx on whatsapp_mensajes (telefono, created_at desc);
+create index if not exists whatsapp_mensajes_pedido_idx on whatsapp_mensajes (pedido_id);
+create index if not exists whatsapp_consentimientos_pedido_idx on whatsapp_consentimientos (pedido_id);
 
 -- ── TRIGGER updated_at ──
 create or replace function update_updated_at()
@@ -441,6 +465,8 @@ alter table documentos enable row level security;
 alter table documento_items enable row level security;
 alter table documento_pagos enable row level security;
 alter table ventas_espera enable row level security;
+alter table whatsapp_mensajes enable row level security;
+alter table whatsapp_consentimientos enable row level security;
 
 -- Lectura pública para la tienda
 create policy "public_read_productos" on productos for select using (activo = true);
@@ -508,6 +534,8 @@ create policy "admin_insert_documento_items" on documento_items for insert with 
 create policy "admin_select_documento_pagos" on documento_pagos for select using (auth.role() = 'authenticated');
 create policy "admin_insert_documento_pagos" on documento_pagos for insert with check (auth.role() = 'authenticated');
 create policy "admin_all_ventas_espera" on ventas_espera for all using (auth.role() = 'authenticated');
+create policy "admin_select_whatsapp_mensajes" on whatsapp_mensajes for select to authenticated using (true);
+create policy "admin_select_whatsapp_consentimientos" on whatsapp_consentimientos for select to authenticated using (true);
 
 -- Storage buckets (ejecutar después de crear los buckets en UI)
 -- Bucket: productos (público)
