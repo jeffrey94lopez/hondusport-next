@@ -12,6 +12,8 @@ export type EventoWhatsapp =
       wamid: string
       estado: 'enviado' | 'entregado' | 'leido' | 'fallido'
       fecha: Date
+      /** Solo en 'fallido': «<code> <title>» de statuses[].errors[0] (forma sin verificar contra Meta). */
+      error?: string
     }
 
 type Obj = Record<string, unknown>
@@ -44,6 +46,15 @@ function mensaje(m: unknown, tipo: 'entrante' | 'eco'): EventoWhatsapp | null {
   return { tipo, wamid, telefono, tipoMensaje, cuerpo, fecha }
 }
 
+/** «<code> <title>» del primer error; tolerante a formas inesperadas (devuelve null). */
+function detalleError(errors: unknown): string | null {
+  const e = arr(errors)[0]
+  if (!esObj(e)) return null
+  const code = typeof e.code === 'number' ? String(e.code) : str(e.code)
+  const partes = [code, str(e.title)].filter((x): x is string => !!x)
+  return partes.length ? partes.join(' ') : null
+}
+
 function estado(s: unknown): EventoWhatsapp | null {
   if (!esObj(s)) return null
   const wamid = str(s.id)
@@ -51,6 +62,10 @@ function estado(s: unknown): EventoWhatsapp | null {
   const clave = str(s.status)
   const est = clave && Object.hasOwn(ESTADOS, clave) ? ESTADOS[clave as keyof typeof ESTADOS] : null
   if (!wamid || !fecha || !est) return null
+  if (est === 'fallido') {
+    const error = detalleError(s.errors)
+    if (error) return { tipo: 'estado', wamid, estado: est, fecha, error }
+  }
   return { tipo: 'estado', wamid, estado: est, fecha }
 }
 
