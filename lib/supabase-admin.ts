@@ -1,3 +1,4 @@
+import 'server-only'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 
 // Solo servidor: usa la service role key (omite RLS). Nunca importar desde componentes cliente.
