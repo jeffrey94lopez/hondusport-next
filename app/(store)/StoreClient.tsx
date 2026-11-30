@@ -10,6 +10,7 @@ import ProductGrid from '@/components/store/ProductGrid'
 import CartDrawer from '@/components/store/CartDrawer'
 import WishlistDrawer from '@/components/store/WishlistDrawer'
 import CheckoutModal from '@/components/store/CheckoutModal'
+import { numeroWaMe } from '@/lib/whatsapp/decision'
 import MegaSearch from '@/components/store/MegaSearch'
 import ExitPopup from '@/components/store/ExitPopup'
 import Footer from '@/components/store/Footer'
@@ -233,7 +234,8 @@ export default function StoreClient({ productos, categorias, banners, envios, cu
         onClose={() => setCheckoutOpen(false)}
         envios={envios}
         cupones={cupones}
-        whatsappNumber={config.whatsapp_principal ?? ''}
+        whatsappNumber={numeroWaMe(config)}
+        whatsappApiActivo={config.whatsapp_api_activo === '1'}
         freeShippingActivo={freeShippingActivo}
         freeShippingThreshold={freeShippingThreshold}
       />
