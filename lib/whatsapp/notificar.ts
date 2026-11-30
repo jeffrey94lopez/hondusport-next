@@ -2,10 +2,27 @@ import { crearClienteAdmin } from '@/lib/supabase-admin'
 import { normalizarTelefonoHN } from './telefono'
 import { debeNotificar, excedeLimiteDiario } from './decision'
 import { plantillaPedidoRecibido, plantillaPedidoEstado, type PlantillaPayload } from './plantillas'
-import { enviarPlantilla } from './cliente'
+import { enviarPlantilla, variablesWhatsappFaltantes } from './cliente'
 import type { EstadoPedido } from '@/types'
 
 const MAX_ERROR = 300
+
+/** Cliente admin o null. Si falla (p. ej. falta la service role key) deja una línea de log sin secretos. */
+function clienteAdminODiagnostico(contexto: string): ReturnType<typeof crearClienteAdmin> | null {
+  try {
+    return crearClienteAdmin()
+  } catch (e) {
+    // El mensaje de crearClienteAdmin solo nombra la variable que falta, nunca su valor.
+    console.error(`${contexto}: no se pudo crear el cliente admin de Supabase (¿falta SUPABASE_SERVICE_ROLE_KEY o NEXT_PUBLIC_SUPABASE_URL?):`, e instanceof Error ? e.message : 'error desconocido')
+    return null
+  }
+}
+
+/** Con la bandera encendida, avisa (solo nombres) si faltan variables de envío; el envío quedará como fallido. */
+function avisarVariablesFaltantes(contexto: string): void {
+  const faltan = variablesWhatsappFaltantes()
+  if (faltan.length) console.error(`${contexto}: WhatsApp activo pero faltan variables: ${faltan.join(', ')}`)
+}
 
 /** Envía la plantilla y registra de inmediato la fila en whatsapp_mensajes (el webhook de estado solo actualiza filas existentes). */
 async function enviarYRegistrar(
@@ -35,7 +52,8 @@ async function enviarYRegistrar(
  */
 export async function notificarPedidoCreado(input: { pedidoId: string; whatsappOptin: boolean }): Promise<void> {
   try {
-    const admin = crearClienteAdmin()
+    const admin = clienteAdminODiagnostico('notificarPedidoCreado')
+    if (!admin) return
 
     const { data: cfg } = await admin
       .from('configuracion')
@@ -44,6 +62,7 @@ export async function notificarPedidoCreado(input: { pedidoId: string; whatsappO
       .maybeSingle()
     const activo = cfg?.value === '1'
     if (!activo) return
+    avisarVariablesFaltantes('notificarPedidoCreado')
 
     const { data: pedido } = await admin
       .from('pedidos')
@@ -115,7 +134,8 @@ export async function notificarCambioEstado(input: {
   estadoNuevo: EstadoPedido
 }): Promise<void> {
   try {
-    const admin = crearClienteAdmin()
+    const admin = clienteAdminODiagnostico('notificarCambioEstado')
+    if (!admin) return
 
     const { data: cfg, error: cfgError } = await admin
       .from('configuracion')
@@ -128,6 +148,7 @@ export async function notificarCambioEstado(input: {
     }
     const activo = cfg?.value === '1'
     if (!activo) return
+    avisarVariablesFaltantes('notificarCambioEstado')
 
     const { data: pedido, error: pedError } = await admin
       .from('pedidos')

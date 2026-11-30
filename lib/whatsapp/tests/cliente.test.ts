@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { enviarPlantilla } from '../cliente'
+import { enviarPlantilla, variablesWhatsappFaltantes } from '../cliente'
 import { plantillaPedidoRecibido } from '../plantillas'
 
 const plantilla = plantillaPedidoRecibido({ nombre: 'Ana', numero: 12, total: 500 })
@@ -37,5 +37,15 @@ describe('enviarPlantilla', () => {
     const r = await enviarPlantilla('504', plantilla, { ...base, token: '', fetchImpl })
     expect(r.ok).toBe(false)
     expect(fetchImpl).not.toHaveBeenCalled()
+  })
+})
+
+describe('variablesWhatsappFaltantes', () => {
+  it('lista las variables de envío ausentes o vacías (solo nombres, nunca valores)', () => {
+    expect(variablesWhatsappFaltantes({})).toEqual(['WHATSAPP_ACCESS_TOKEN', 'WHATSAPP_PHONE_NUMBER_ID'])
+    expect(variablesWhatsappFaltantes({ WHATSAPP_ACCESS_TOKEN: 'x', WHATSAPP_PHONE_NUMBER_ID: '' })).toEqual(['WHATSAPP_PHONE_NUMBER_ID'])
+  })
+  it('devuelve [] si están todas', () => {
+    expect(variablesWhatsappFaltantes({ WHATSAPP_ACCESS_TOKEN: 'x', WHATSAPP_PHONE_NUMBER_ID: '1' })).toEqual([])
   })
 })

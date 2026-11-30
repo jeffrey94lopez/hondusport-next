@@ -164,6 +164,30 @@ mensajes», el webhook revoca todos sus consentimientos vigentes.
 | `pedido_recibido` | Hola {{1}}, recibimos tu pedido #{{2}} por {{3}}. Te avisaremos por aquí cuando avance. — Hondusport |
 | `pedido_estado` | Hola {{1}}, tu pedido #{{2}} ahora está: {{3}}. — Hondusport |
 
+**Antes de encender la bandera** (si algo falta, los envíos fallan en silencio salvo
+por una línea en los logs de Vercel):
+
+- [ ] `SUPABASE_SERVICE_ROLE_KEY` (y `NEXT_PUBLIC_SUPABASE_URL`) configuradas en Vercel
+      para **Production y Preview**.
+- [ ] Ambas migraciones aplicadas en orden (`2026-11-30-whatsapp.sql` y
+      `2026-11-30-whatsapp-consentimiento-por-pedido.sql`) y `supabase/smoke-whatsapp.sql`
+      ejecutado con «Smoke WhatsApp: OK».
+- [ ] Variables `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APP_SECRET`
+      y `WHATSAPP_VERIFY_TOKEN` configuradas (y `WHATSAPP_GRAPH_VERSION` si no es la por defecto).
+- [ ] Plantillas `pedido_recibido` y `pedido_estado` **aprobadas** en Meta.
+- [ ] Webhook verificado en Meta (handshake GET correcto y un evento real registrado).
+- [ ] El equipo sabe que, con la bandera encendida, **la tienda deja de recibir el aviso
+      por wa.me** del checkout: los pedidos nuevos se vigilan en `/admin/pedidos`.
+- [ ] Riesgo residual aceptado: el checkout es público y no verifica el teléfono, así
+      que cualquiera puede provocar hasta **5 confirmaciones por teléfono cada 24 h**
+      hacia un número ajeno (el nombre va saneado: sin enlaces ni saltos de línea). Si
+      alguien pide no recibir más mensajes y no escribió «baja», revócalo a mano en el
+      SQL Editor:
+
+      ```sql
+      update whatsapp_consentimientos set revocado_at = now() where telefono = '504XXXXXXXX' and revocado_at is null;
+      ```
+
 **Salida por etapas:**
 
 1. Preview de Vercel con un número de prueba.

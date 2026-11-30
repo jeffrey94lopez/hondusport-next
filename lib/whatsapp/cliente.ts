@@ -15,6 +15,13 @@ export interface EnvioDeps {
 
 const TIMEOUT_MS = 8000
 
+const VARIABLES_ENVIO = ['WHATSAPP_ACCESS_TOKEN', 'WHATSAPP_PHONE_NUMBER_ID'] as const
+
+/** Nombres (nunca valores) de las variables de envío ausentes o vacías, para un log diagnosticable. */
+export function variablesWhatsappFaltantes(env: Record<string, string | undefined> = process.env): string[] {
+  return VARIABLES_ENVIO.filter((k) => !env[k])
+}
+
 export async function enviarPlantilla(
   to: string,
   plantilla: PlantillaPayload,
