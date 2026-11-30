@@ -1,9 +1,11 @@
 'use server'
 import { z } from 'zod'
+import { after } from 'next/server'
 import { createClient } from '@/lib/supabase-server'
 import { calculateOrderTotals, cartItemsToPedidoItems, resolveTrustedCustom } from '@/lib/store/orderTotals'
 import { isConfigActivo, resolveFreeShippingThreshold } from '@/lib/store/freeShipping'
 import { toConfigMap } from '@/lib/store/adapters'
+import { notificarPedidoCreado } from '@/lib/whatsapp/notificar'
 import { validarCompra, precioEfectivo, traducirErrorPedido } from '@/lib/store/variantes'
 import type { EnvioPricing } from '@/lib/store/orderTotals'
 import type { CartItem } from '@/types/store'
@@ -26,6 +28,7 @@ const crearPedidoSchema = z.object({
   envioId: z.string().uuid().nullable(),
   cuponCodigo: z.string().nullable(),
   cart: z.array(cartItemSchema).min(1, 'El carrito está vacío'),
+  whatsappOptin: z.boolean().optional().default(false),
 })
 
 export type CrearPedidoInput = z.infer<typeof crearPedidoSchema>
@@ -44,7 +47,7 @@ export async function crearPedido(payload: CrearPedidoInput): Promise<CrearPedid
     return { error: parsed.error.issues[0]?.message ?? 'Datos inválidos' }
   }
 
-  const { nombre, telefono, ciudad, direccion, envioId, cuponCodigo, cart } = parsed.data
+  const { nombre, telefono, ciudad, direccion, envioId, cuponCodigo, cart, whatsappOptin } = parsed.data
 
   const supabase = await createClient()
 
@@ -176,6 +179,8 @@ export async function crearPedido(payload: CrearPedidoInput): Promise<CrearPedid
     console.error('crear_pedido RPC error:', error)
     return { error: traducirErrorPedido(error?.message) ?? GENERIC_ERROR }
   }
+
+  after(() => notificarPedidoCreado({ pedidoId: data.id, whatsappOptin }))
 
   return { pedidoId: data.id, numero: data.numero }
 }

@@ -52,6 +52,7 @@ interface CheckoutModalProps {
   envios: Envio[]
   cupones: Cupon[]
   whatsappNumber: string
+  whatsappApiActivo?: boolean
   freeShippingActivo?: boolean
   freeShippingThreshold?: number
 }
@@ -62,6 +63,7 @@ export default function CheckoutModal({
   envios,
   cupones,
   whatsappNumber,
+  whatsappApiActivo = false,
   freeShippingActivo = true,
   freeShippingThreshold = DEFAULT_FREE_SHIPPING_THRESHOLD,
 }: CheckoutModalProps) {
@@ -72,6 +74,7 @@ export default function CheckoutModal({
   const [resumenAbierto, setResumenAbierto] = useState(false)
   const [status, setStatus] = useState<'idle' | 'processing'>('idle')
   const [error, setError] = useState('')
+  const [whatsappOptin, setWhatsappOptin] = useState(false)
   const [wasOpen, setWasOpen] = useState(false)
   // Guarda desde qué paso ya se avanzó, para que un doble click/Enter repetido
   // antes de que React vuelva a renderizar no dispare dos avances de paso
@@ -85,6 +88,7 @@ export default function CheckoutModal({
       setDelivery(readDeliveryInfo())
       setSelectedEnvioId(prev => prev ?? envios[0]?.id ?? null)
       setError('')
+      setWhatsappOptin(false)
       setStep(0)
       setResumenAbierto(false)
     }
@@ -206,6 +210,7 @@ export default function CheckoutModal({
       direccion: delivery.address,
       envioId: selectedEnvio.id,
       cuponCodigo,
+      whatsappOptin: whatsappApiActivo && whatsappOptin,
       cart: cart.map(item => ({
         id: item.id,
         size: item.size,
@@ -406,10 +411,22 @@ export default function CheckoutModal({
                           </p>
                         )}
                       </div>
-                      <div className={styles.whatsappNotice}>
-                        <i className="fa-brands fa-whatsapp" />
-                        <p>Tu pedido será confirmado vía WhatsApp para coordinar la entrega.</p>
-                      </div>
+                      {whatsappApiActivo ? (
+                        <label className={styles.optinRow} htmlFor="checkout-whatsapp-optin">
+                          <input
+                            id="checkout-whatsapp-optin"
+                            type="checkbox"
+                            checked={whatsappOptin}
+                            onChange={e => setWhatsappOptin(e.target.checked)}
+                          />
+                          <span>Quiero recibir actualizaciones de mi pedido por WhatsApp</span>
+                        </label>
+                      ) : (
+                        <div className={styles.whatsappNotice}>
+                          <i className="fa-brands fa-whatsapp" />
+                          <p>Tu pedido será confirmado vía WhatsApp para coordinar la entrega.</p>
+                        </div>
+                      )}
                     </>
                   )}
                 </div>

@@ -308,6 +308,28 @@
   line-height: 1.4;
 }
 
+.optinRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  background: var(--brand-bg);
+  border-radius: var(--radius-input);
+  margin-bottom: 1.1rem;
+  font-size: 0.85rem;
+  color: var(--text);
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.form .optinRow input {
+  width: auto;
+  flex-shrink: 0;
+  margin: 2px 0 0;
+  padding: 0;
+  accent-color: var(--primary);
+}
+
 /* Resumen del pedido: siempre visible, colapsable en móvil */
 
 .summaryCol {

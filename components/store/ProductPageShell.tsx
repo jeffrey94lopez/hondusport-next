@@ -5,6 +5,7 @@ import StoreHeader from './StoreHeader'
 import CartDrawer from './CartDrawer'
 import WishlistDrawer from './WishlistDrawer'
 import CheckoutModal from './CheckoutModal'
+import { numeroWaMe } from '@/lib/whatsapp/decision'
 import MegaSearch from './MegaSearch'
 import type { StoreProducto, Categoria, ConfigMap, Envio, Cupon } from '@/types/store'
 import { isConfigActivo, resolveFreeShippingThreshold } from '@/lib/store/freeShipping'
@@ -82,7 +83,8 @@ export default function ProductPageShell({
         onClose={() => setCheckoutOpen(false)}
         envios={envios}
         cupones={cupones}
-        whatsappNumber={config.whatsapp_principal ?? ''}
+        whatsappNumber={numeroWaMe(config)}
+        whatsappApiActivo={config.whatsapp_api_activo === '1'}
         freeShippingActivo={freeShippingActivo}
         freeShippingThreshold={freeShippingThreshold}
       />
