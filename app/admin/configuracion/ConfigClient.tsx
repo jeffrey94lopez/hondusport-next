@@ -223,6 +223,7 @@ export default function ConfigClient({ config: initial, cais, cajas, vendedores,
                 <div className={styles.toggleRow}>
                   <Toggle
                     checked={cfg.whatsapp_api_activo === '1'}
+                    // No usar setToggle (guarda 'true'/'false'): los consumidores comparan `=== '1'`.
                     onChange={checked => setCfg(c => ({ ...c, whatsapp_api_activo: checked ? '1' : '0' }))}
                     label="Notificaciones por WhatsApp (API)"
                   />

@@ -9,12 +9,18 @@ import type { ActionResult, EstadoPedido } from '@/types'
 export async function cambiarEstado(id: string, estado: EstadoPedido): Promise<ActionResult> {
   const supabase = await createClient()
   // Estado previo para el aviso por WhatsApp; si no se puede leer, solo se omite el aviso.
-  const { data: previo, error: previoError } = await supabase
-    .from('pedidos')
-    .select('estado')
-    .eq('id', id)
-    .maybeSingle()
-  const estadoAnterior = previoError ? null : ((previo?.estado as EstadoPedido | undefined) ?? null)
+  // Ni un error devuelto ni uno lanzado deben impedir el cambio de estado (la RPC corre igual).
+  let estadoAnterior: EstadoPedido | null = null
+  try {
+    const { data: previo, error: previoError } = await supabase
+      .from('pedidos')
+      .select('estado')
+      .eq('id', id)
+      .maybeSingle()
+    estadoAnterior = previoError ? null : ((previo?.estado as EstadoPedido | undefined) ?? null)
+  } catch {
+    estadoAnterior = null
+  }
 
   const { error } = await supabase.rpc('cambiar_estado_pedido', {
     p_pedido_id: id,
